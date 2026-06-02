@@ -542724,7 +542724,42 @@ const renderRepresentation$1 = (ctx, repr) => {
             meshes.children.push(instance);
         }
     }
+    // Surface (SAS / SES) representation — single triangulated mesh
+    // with per-vertex colors. Julia ships positions/normals as flat
+    // float arrays, indices as flat int32, and one hex color per vertex.
+    if (repr.mesh) {
+        const surfaceMesh = buildSurfaceMesh(ctx, repr.mesh);
+        if (surfaceMesh)
+            meshes.children.push(surfaceMesh);
+    }
     return meshes;
+};
+const buildSurfaceMesh = (ctx, md) => {
+    if (!md.positions || md.positions.length === 0)
+        return null;
+    const surfaceMaterial = new StandardMaterial("surfaceMaterial", ctx.scene);
+    surfaceMaterial.backFaceCulling = false; // SAS/SES are open in tight pockets
+    ctx.representationMaterials.push(surfaceMaterial);
+    const mesh = new Mesh("surfaceMesh", ctx.scene);
+    mesh.isPickable = false;
+    mesh.material = surfaceMaterial;
+    const vd = new VertexData();
+    vd.positions = new Float32Array(md.positions);
+    vd.normals = new Float32Array(md.normals);
+    vd.indices = new Uint32Array(md.indices);
+    const n = md.vertex_colors.length;
+    const rgba = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+        const c = Color4.FromHexString(md.vertex_colors[i]);
+        rgba[i * 4] = c.r;
+        rgba[i * 4 + 1] = c.g;
+        rgba[i * 4 + 2] = c.b;
+        rgba[i * 4 + 3] = 1.0;
+    }
+    vd.colors = rgba;
+    vd.applyToMesh(mesh);
+    mesh.useVertexColors = true;
+    return mesh;
 };
 const createCylinderInstance = (defaultColor, qutemolColor, cylinder_data, root_instance, isHBond) => {
     const s = new Vector3(cylinder_data.origin[0], cylinder_data.origin[1], cylinder_data.origin[2]);
@@ -543069,7 +543104,10 @@ const applyMouseMode = (ctx, mode) => {
                         Vector3.CrossToRef(right, forward, viewUp);
                         viewUp.normalize();
                         Quaternion.RotationAxisToRef(viewUp, dx * ROTATE_SENS, qX);
-                        Quaternion.RotationAxisToRef(right, dy * ROTATE_SENS, qY);
+                        // Negate dy: BALLView convention is that dragging
+                        // the cursor *up* (dy < 0) rotates the molecule's
+                        // top *toward* the viewer.
+                        Quaternion.RotationAxisToRef(right, -dy * ROTATE_SENS, qY);
                         qX.multiplyToRef(qY, qCombined);
                         // Rotate camera offset (camera - target) around
                         // the target by the combined quaternion.
@@ -543103,7 +543141,9 @@ const applyMouseMode = (ctx, mode) => {
     ctx.mouseMode = mode;
 };
 
-const MODEL_TYPES = ["BALL_AND_STICK", "STICK", "VAN_DER_WAALS"];
+const MODEL_TYPES = ["BALL_AND_STICK", "STICK", "VAN_DER_WAALS", "SAS", "SES"];
+const COLORING_METHODS = ["element", "chain", "residue", "residue_index", "solid"];
+const DENSITY_LEVELS = ["low", "medium", "high", "ultra"];
 // ---------------------------------------------------------------------------
 // Setup helpers — each does one piece of `init` and is independently readable.
 // ---------------------------------------------------------------------------
@@ -543258,12 +543298,28 @@ const setupMenuBar = (ctx) => {
     });
     const modelLabel = (m) => m === "BALL_AND_STICK" ? "Model: ball+stick" :
         m === "STICK" ? "Model: stick" :
-            "Model: vdW";
+            m === "VAN_DER_WAALS" ? "Model: vdW" :
+                m === "SAS" ? "Model: SAS" :
+                    "Model: SES";
     const modelBtn = makeButton(modelLabel(ctx.activeModel), () => {
         var _a;
         const i = MODEL_TYPES.indexOf(ctx.activeModel);
         const next = MODEL_TYPES[(i + 1) % MODEL_TYPES.length];
         (_a = ctx.controls) === null || _a === void 0 ? void 0 : _a.setModel(next);
+    });
+    const coloringLabel = (c) => `Color: ${c}`;
+    const coloringBtn = makeButton(coloringLabel(ctx.activeColoring), () => {
+        var _a;
+        const i = COLORING_METHODS.indexOf(ctx.activeColoring);
+        const next = COLORING_METHODS[(i + 1) % COLORING_METHODS.length];
+        (_a = ctx.controls) === null || _a === void 0 ? void 0 : _a.setColoring(next);
+    });
+    const densityLabel = (d) => `Density: ${d}`;
+    const densityBtn = makeButton(densityLabel(ctx.activeDensity), () => {
+        var _a;
+        const i = DENSITY_LEVELS.indexOf(ctx.activeDensity);
+        const next = DENSITY_LEVELS[(i + 1) % DENSITY_LEVELS.length];
+        (_a = ctx.controls) === null || _a === void 0 ? void 0 : _a.setDensity(next);
     });
     const lightingBtn = makeButton(lightingModeLabel(ctx.lightingMode), () => {
         var _a;
@@ -543329,8 +543385,32 @@ const setupMenuBar = (ctx) => {
             // add-representation event.
             ctx.activeModel = model;
             modelBtn.text.text = modelLabel(model);
-            document.dispatchEvent(new CustomEvent("bv-request-model", {
+            ctx.sceneRoot.dispatchEvent(new CustomEvent("bv-request-model", {
                 detail: { type: model },
+            }));
+        },
+        setColoring: (method) => {
+            if (method === ctx.activeColoring)
+                return;
+            // Same pattern as setModel: optimistic local state, Julia rebuilds
+            // and ships back via add-representation. Only meaningful for the
+            // surface models (SAS/SES) today, but harmless on atom models.
+            ctx.activeColoring = method;
+            coloringBtn.text.text = coloringLabel(method);
+            ctx.sceneRoot.dispatchEvent(new CustomEvent("bv-request-coloring", {
+                detail: { coloring: method },
+            }));
+        },
+        setDensity: (level) => {
+            if (level === ctx.activeDensity)
+                return;
+            // Density only affects SAS/SES triangulation. Julia ignores the
+            // request when an atom model is active but still records the
+            // setting so a subsequent switch to SAS/SES uses it.
+            ctx.activeDensity = level;
+            densityBtn.text.text = densityLabel(level);
+            ctx.sceneRoot.dispatchEvent(new CustomEvent("bv-request-density", {
+                detail: { density: level },
             }));
         },
         setLightingMode: (mode) => {
@@ -543434,6 +543514,12 @@ const SceneComponent = (props) => {
         if (data.active && MODEL_TYPES.includes(data.active)) {
             context.current.activeModel = data.active;
         }
+        if (data.coloring && COLORING_METHODS.includes(data.coloring)) {
+            context.current.activeColoring = data.coloring;
+        }
+        if (data.density && DENSITY_LEVELS.includes(data.density)) {
+            context.current.activeDensity = data.density;
+        }
         renderRepresentation(context.current, data.representation);
     };
     const resizeHandler = () => {
@@ -543457,7 +543543,7 @@ const SceneComponent = (props) => {
         context.current.scene.getEngine().resize();
     };
     const init = () => __awaiter(void 0, void 0, void 0, function* () {
-        if (!canvas.current)
+        if (!canvas.current || !webComponentRef.current)
             return;
         const engine = new Engine(canvas.current, true);
         const scene = new Scene(engine);
@@ -543488,21 +543574,28 @@ const SceneComponent = (props) => {
             debug: false,
             renderStyle: "default",
             activeModel: "BALL_AND_STICK",
+            activeColoring: "element",
+            activeDensity: "medium",
             ambientLight,
             pointLight,
             directionalLight,
             lightingMode: "headlight",
             lightingObserver: null,
-            mouseMode: "default",
+            mouseMode: "ballview",
             mouseObserver: null,
             hudPanel,
             debugText,
             update,
+            sceneRoot: webComponentRef.current,
         };
         context.current = ctx;
         setupInstrumentation(ctx, engineInst, sceneInst);
         setupPicking(ctx, setModal);
         setupMenuBar(ctx);
+        // Apply the initial mouse mode so the BALLView pointer observer is
+        // actually wired up (the default mode is BALLView; flipping the
+        // string alone wouldn't attach the observer).
+        applyMouseMode(ctx, ctx.mouseMode);
         window.addEventListener("resize", resizeHandler);
     });
     // Custom-event bridge from the Julia/Bonito side.
