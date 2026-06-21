@@ -141,8 +141,8 @@ function display_model(
     density=1.0,
     coloring::AbstractString="element",
     solid_color::AbstractString="#cccccc",
-    width="80%",
-    height="60%"
+    width="100%",
+    height="100%"
 )
     style_str = string(style)
     if !(style_str in VALID_RENDER_STYLES)
@@ -247,6 +247,9 @@ function display_model(
         Bonito.onload(session, dom, js"""
             function (container){
                 $(VISUALIZE).then(VISUALIZE => {
+                    parent = $dom.parentNode;
+                    parent.style.height = '95vh';
+
                     const scene = document.createElement("bv-scene");
                     scene.setAttribute("id", $scene_id);
                     scene.setAttribute("width", "100%");
