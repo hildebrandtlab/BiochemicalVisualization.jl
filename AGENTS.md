@@ -7,7 +7,6 @@
 - [`src/compat.jl`](src/compat.jl) - Workarounds for supporting multiple versions of a dependency
 - [`typescript/`](typescript/) - TypeScript code for rendering in the browser (Babylon.js and React), and the bundle
   built from it in `typescript/dist/`
-- [`assets/`](assets/) - Code of the former three.js viewer, which is no longer used
 - [`scripts/`](scripts/) - Playwright driver and notebooks for testing the viewer in JupyterLab
 - [`test/`](test/) - Test items
 - [`docs/`](docs/) - Documenter setup and manual pages

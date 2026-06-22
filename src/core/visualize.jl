@@ -5,7 +5,7 @@ export
     stick,
     van_der_waals
 
-const VISUALIZE = ES6Module(asset_path("../typescript/dist/biochemicalvisualization.js"))::Asset
+const VISUALIZE = ES6Module(dist_path("biochemicalvisualization.js"))::Asset
 
 # True when we're rendering for offline/static export (Page(offline=true)
 # forces the NoConnection type).
