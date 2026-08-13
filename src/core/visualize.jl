@@ -7,6 +7,10 @@ export
 
 const VISUALIZE = ES6Module(asset_path("../typescript/dist/biochemicalvisualization.js"))::Asset
 
+# True when we're rendering for offline/static export (Page(offline=true)
+# forces the NoConnection type).
+_is_offline_export() = Bonito.FORCED_CONNECTION[] === Bonito.NoConnection
+
 const _hex_colors = [hex(RGB((e ./ 255)...)) for e in ELEMENT_COLORS]
 
 function element_color(e)
@@ -289,7 +293,10 @@ function display_model(
             }
         """)
 
-        Bonito.record_states(session, dom)
+        # Only static exports go through `record_states`. In live sessions, it
+        # throws ("Session shouldn't be open") as soon as the browser is
+        # connected, i.e. for every plot after the first.
+        _is_offline_export() ? Bonito.record_states(session, dom) : dom
     end
 end
 
