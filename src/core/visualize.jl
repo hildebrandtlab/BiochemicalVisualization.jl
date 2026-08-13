@@ -158,7 +158,15 @@ function display_model(
     density_level_str = _density_level(density)
     density_value     = _density_value(density_level_str)
 
-    dom = DOM.div(;style="width: $width; height: $height;")
+    # A percentage height cannot work inside a notebook cell: percentages
+    # need a definite-height ancestor, and the output area has none. On
+    # Bonito >= 5, the sub-session fragment wrappers are `display:contents`
+    # (no box), so forcing a height on the parent element has no effect,
+    # either. Convert "N%" to "Nvh" instead, which the viewport resolves.
+    # Explicit units (px, vh, em, ...) pass through untouched.
+    height_str = string(height)
+    height_str = endswith(height_str, "%") ? chop(height_str) * "vh" : height_str
+    dom = DOM.div(;style="width: $width; height: $height_str;")
 
     # Build only the initially-active representation. The others are
     # recomputed on demand when the user switches via the menu. This keeps
@@ -232,13 +240,10 @@ function display_model(
         Bonito.onload(session, dom, js"""
             function (container){
                 $(VISUALIZE).then(VISUALIZE => {
-                    parent = $dom.parentNode;
-                    parent.style.height = '100vh';
-
                     const scene = document.createElement("bv-scene");
                     scene.setAttribute("id", $scene_id);
-                    scene.setAttribute("width", $width);
-                    scene.setAttribute("height", $height);
+                    scene.setAttribute("width", "100%");
+                    scene.setAttribute("height", "100%");
 
                     const modelReq    = $(model_request);
                     const coloringReq = $(coloring_request);
