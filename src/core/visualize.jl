@@ -68,6 +68,8 @@ function prepare_model(ac::AbstractAtomContainer;
     return nothing
 end
 
+prepare_model(ac::Observable{<:AbstractAtomContainer}; kwargs...) = prepare_model(ac[]; kwargs...)
+
 const VALID_RENDER_STYLES = ("default", "qutemol")
 const VALID_MODEL_TYPES   = ("BALL_AND_STICK", "STICK", "VAN_DER_WAALS", "SAS", "SES")
 
@@ -209,6 +211,13 @@ function _build_scene_app(scene::Scene)
     isempty(scene.representations) &&
         throw(ArgumentError("cannot render an empty Scene; add a representation first (e.g. stick!(scene, sys))"))
 
+    # Observable sources may have changed since the scene was composed.
+    for dr in scene.representations
+        dr.source isa Observable || continue
+        new_r = _build_repr(dr)
+        isnothing(new_r) || (dr.repr = new_r)
+    end
+
     fp = _focus_point(scene)
     isnothing(fp) && throw(ArgumentError("scene has no displayable geometry"))
     focus_point = fp
@@ -334,6 +343,15 @@ function _build_scene_app(scene::Scene)
 
     App() do session::Session
         _maybe_dedup_visualize_asset!(session)
+        # Tied to the session, so that closed displays stop listening.
+        for source in unique(objectid, dr.source for dr in scene.representations)
+            source isa Observable || continue
+            on(session, source) do _
+                for (i, dr) in enumerate(scene.representations)
+                    dr.source === source && rebuild_rep!(i)
+                end
+            end
+        end
         Bonito.onload(session, dom, js"""
             function (container){
                 $(VISUALIZE).then(VISUALIZE => {
@@ -419,7 +437,7 @@ end
 # in terms of the Scene API.
 # -----------------------------------------------------------------------------
 function display_model(
-    ac::AbstractAtomContainer;
+    ac::_MaybeObservable;
     type="BALL_AND_STICK",
     style="default",
     probe_radius=1.5,
@@ -472,7 +490,7 @@ end
 # Shared back-end for the *! mutators. Validates kwargs, builds the
 # representation, wraps it in a DisplayedRepresentation, appends to the
 # scene, and makes it the active rep.
-function _push_model!(scene::Scene, ac::AbstractAtomContainer, type::AbstractString;
+function _push_model!(scene::Scene, ac::_MaybeObservable, type::AbstractString;
         probe_radius=1.5,
         density=_density_value("high"),
         coloring::AbstractString="element",
@@ -524,6 +542,9 @@ enabling composition:
 
 Pass `style=:qutemol` for a render approximating the look of QuteMol.
 The same style can be toggled at runtime from the menu bar.
+
+The container can also be passed as an `Observable`. The display is then updated
+whenever the observable changes. This applies to all representations.
 """
 ball_and_stick(ac; kwargs...)              = _scene_with(ac, "BALL_AND_STICK"; kwargs...)
 ball_and_stick!(scene::Scene, ac; kwargs...) = _push_model!(scene, ac, "BALL_AND_STICK"; kwargs...)

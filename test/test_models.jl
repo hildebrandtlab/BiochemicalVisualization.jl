@@ -113,3 +113,26 @@ end
         @test BiochemicalVisualization.display_model(obs) === nothing
     end
 end
+
+@testitem "observable containers in scenes" begin
+    using BiochemicalAlgorithms
+    using Bonito: Observable
+
+    for T in (Float32, Float64)
+        sys = load_pdb(ball_data_path("../test/data/AlaAla.pdb"), T)
+        obs = Observable(sys)
+
+        scene = BiochemicalVisualization.Scene()
+        ball_and_stick!(scene, obs)
+        van_der_waals!(scene, sys)
+        @test length(scene.representations) == 2
+        @test scene.representations[1].source === obs
+
+        # changes made before the scene is shown are picked up
+        x = scene.representations[1].repr.primitives["spheres"][1].center[1]
+        atoms(sys).r .= [r .+ one(T) for r in atoms(sys).r]
+        BiochemicalVisualization._build_scene_app(scene)
+        @test scene.representations[1].repr.primitives["spheres"][1].center[1] ≈ x + one(T)
+        @test scene.representations[2].repr.primitives["spheres"][1].center[1] ≈ x
+    end
+end

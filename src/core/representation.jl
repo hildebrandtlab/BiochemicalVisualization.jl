@@ -116,6 +116,9 @@ end
 # scene. See docs/design/multi_representation.md.
 # =============================================================================
 
+# Containers can also be passed as observables; displays then follow their changes.
+const _MaybeObservable = Union{AbstractAtomContainer, Observable{<:AbstractAtomContainer}}
+
 """
     DisplayedRepresentation
 
@@ -128,7 +131,7 @@ Field order matches the wire format expected by the renderer.
 """
 mutable struct DisplayedRepresentation{T<:Real}
     repr::Representation{T}
-    source::AbstractAtomContainer
+    source::_MaybeObservable
     type::String                  # one of VALID_MODEL_TYPES
     coloring::String              # one of SURFACE_COLOR_METHODS
     density::String               # one of DENSITY_LEVELS
