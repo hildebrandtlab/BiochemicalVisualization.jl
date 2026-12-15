@@ -72,6 +72,7 @@ export type AppControls = {
   setModel: (model: ModelType) => void,
   setColoring: (method: ColoringMethod) => void,
   setDensity: (level: DensityLevel) => void,
+  syncMenuLabels: () => void,
   setLightingMode: (mode: LightingMode) => void,
   setMouseMode: (mode: MouseMode) => void,
   takeScreenshot: () => void,
@@ -412,6 +413,13 @@ const setupMenuBar = (ctx: AppContext) => {
       }));
     },
 
+    // Show the model, coloring, and density that Julia reports as active.
+    syncMenuLabels: () => {
+      modelBtn.text.text    = modelLabel(ctx.activeModel);
+      coloringBtn.text.text = coloringLabel(ctx.activeColoring);
+      densityBtn.text.text  = densityLabel(ctx.activeDensity);
+    },
+
     setLightingMode: (mode) => {
       applyLightingMode(ctx, mode);
       lightingBtn.text.text = lightingModeLabel(mode);
@@ -535,6 +543,7 @@ export const SceneComponent = (props: SceneComponentProps) => {
     if (data.density && DENSITY_LEVELS.includes(data.density)) {
       context.current.activeDensity = data.density as DensityLevel;
     }
+    context.current.controls?.syncMenuLabels();
     renderRepresentation(context.current, data.representation);
   };
 
