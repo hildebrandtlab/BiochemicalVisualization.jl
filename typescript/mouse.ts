@@ -1,7 +1,7 @@
 // Mouse modes:
 //   default  — Babylon's stock ArcRotateCameraPointersInput.
 //                left  drag → orbit (around world up)
-//                mid   drag → pan
+//                mid   drag → orbit
 //                right drag → pan
 //                wheel       → zoom
 //   ballview — Replicates BALLView's scheme from
@@ -36,7 +36,7 @@ export const mouseModeLabel = (m: MouseMode): string =>
 // pixel; pan matches Babylon's default panningSensibility of 1000.
 const ROTATE_SENS = 0.005;
 const PAN_SENS    = 1 / 1000;
-const ZOOM_SENS   = 0.005;
+const ZOOM_SENS   = 0.001;
 
 const suppressContextMenu = (e: Event) => e.preventDefault();
 
@@ -143,7 +143,7 @@ export const applyMouseMode = (ctx: AppContext, mode: MouseMode) => {
                         camera.setPosition(camera.target.add(rotated));
                     } else if (button === 1) {
                         // Mid → zoom by vertical drag (down = closer).
-                        camera.inertialRadiusOffset -= dy * ZOOM_SENS * camera.radius;
+                        camera.inertialRadiusOffset += dy * ZOOM_SENS * camera.radius;
                     } else if (button === 2) {
                         // Right → pan. inertialPanningX/Y are
                         // camera-local, so the scene slides naturally
