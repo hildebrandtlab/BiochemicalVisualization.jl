@@ -90,3 +90,24 @@ end
     # whose primitives are empty; display_model must return early without throwing.
     @test BiochemicalVisualization.display_model(sys) === nothing
 end
+
+@testitem "observable containers" begin
+    using BiochemicalAlgorithms
+    using Bonito: Observable
+
+    for T in (Float32, Float64)
+        sys = load_pdb(ball_data_path("../test/data/AlaAla.pdb"), T)
+        obs = Observable(sys)
+        for type in ("BALL_AND_STICK", "STICK", "VAN_DER_WAALS", "SAS", "SES")
+            @test BiochemicalVisualization.display_model(obs; type) !== nothing
+        end
+
+        r = BiochemicalVisualization.prepare_model(obs)
+        @test length(r.primitives["spheres"]) == natoms(sys)
+
+        # the current value of the observable is used
+        obs[] = System{T}()
+        @test isempty(BiochemicalVisualization.prepare_model(obs).primitives["spheres"])
+        @test BiochemicalVisualization.display_model(obs) === nothing
+    end
+end

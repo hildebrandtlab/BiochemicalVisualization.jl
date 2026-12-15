@@ -43,6 +43,11 @@ function prepare_model(ac::AbstractAtomContainer;
     return nothing
 end
 
+# Containers can also be passed as observables; displays then follow their changes.
+const _MaybeObservable = Union{AbstractAtomContainer, Observable{<:AbstractAtomContainer}}
+
+prepare_model(ac::Observable{<:AbstractAtomContainer}; kwargs...) = prepare_model(ac[]; kwargs...)
+
 const VALID_RENDER_STYLES = ("default", "qutemol")
 const VALID_MODEL_TYPES   = ("BALL_AND_STICK", "STICK", "VAN_DER_WAALS", "SAS", "SES")
 
@@ -129,7 +134,7 @@ function _focus_point(r::Representation)
 end
 
 function display_model(
-    ac::AbstractAtomContainer;
+    ac::_MaybeObservable;
     type="BALL_AND_STICK",
     style="default",
     probe_radius=1.5,
@@ -237,6 +242,8 @@ function display_model(
 
     App() do session::Session
         _maybe_dedup_visualize_asset!(session)
+        # Tied to the session, so that closed displays stop listening.
+        ac isa Observable && on(_ -> rebuild(), session, ac)
         Bonito.onload(session, dom, js"""
             function (container){
                 $(VISUALIZE).then(VISUALIZE => {
@@ -312,6 +319,9 @@ Creates and displays a ball-and-stick representation for the given atom containe
 Pass `style=:qutemol` for a render approximating the look of QuteMol (white
 background, glossy spheres, atom halos, SSAO on). The same style can be toggled
 at runtime from the menu bar in the rendered scene.
+
+The container can also be passed as an `Observable`. The display is then updated
+whenever the observable changes. This applies to all representations.
 """
 ball_and_stick(ac; kwargs...) = display_model(ac; type="BALL_AND_STICK", kwargs...)
 
