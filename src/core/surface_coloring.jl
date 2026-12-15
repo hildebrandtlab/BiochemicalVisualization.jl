@@ -7,6 +7,12 @@ export
     SURFACE_COLOR_METHODS,
     surface_vertex_colors
 
+"""
+    SURFACE_COLOR_METHODS
+
+Names of the available methods for coloring surfaces, to be passed as the
+`coloring` keyword of [`sas`](@ref) and [`ses`](@ref).
+"""
 const SURFACE_COLOR_METHODS = (
     "element", "chain", "residue", "residue_index", "solid",
 )
