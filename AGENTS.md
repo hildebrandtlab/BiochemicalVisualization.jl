@@ -7,7 +7,6 @@
 - [`src/compat.jl`](src/compat.jl) - Workarounds for supporting multiple versions of a dependency
 - [`typescript/`](typescript/) - TypeScript code for rendering in the browser (Babylon.js and React), and the bundle
   built from it in `typescript/dist/`
-- [`scripts/`](scripts/) - Playwright driver and notebooks for testing the viewer in JupyterLab
 - [`test/`](test/) - Test items
 - [`docs/`](docs/) - Documenter setup and manual pages
 - [`tutorials/`](tutorials/) - Quarto sources of the tutorials
@@ -81,8 +80,7 @@ When writing tests:
 
 The test suite only covers the Julia side, so passing tests do not show that a representation is displayed
 correctly. If you change what is rendered, ask the human user to check the result in a browser, unless you
-can do so yourself, and state clearly what has not been checked. [`scripts/test_driver.py`](scripts/test_driver.py)
-drives the viewer in a JupyterLab session through Playwright; it is not run on CI.
+can do so yourself, and state clearly what has not been checked.
 
 [`test/aqua.jl`](test/aqua.jl) runs the Aqua checks as part of the test suite. Among other things, every new
 dependency needs a `[compat]` entry in `Project.toml`.
