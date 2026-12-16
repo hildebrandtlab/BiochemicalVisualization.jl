@@ -1,10 +1,12 @@
 # Information for AI agents
 
 ## Module Organization
-- [`src/core/`](src/core/) - `Representation` and its geometric primitives, element colors, and the shared display code
-- [`src/models/`](src/models/) - One file per representation (ball-and-stick, stick, van der Waals)
+- [`src/core/`](src/core/) - `Representation` and its geometric primitives, element colors, surface coloring,
+  and the shared display code
+- [`src/models/`](src/models/) - One file per representation (ball-and-stick, stick, van der Waals, SAS, SES)
 - [`src/compat.jl`](src/compat.jl) - Workarounds for supporting multiple versions of a dependency
-- [`assets/`](assets/) - JavaScript code for rendering in the browser, including a vendored copy of three.js
+- [`typescript/`](typescript/) - TypeScript code for rendering in the browser (Babylon.js and React), and the bundle
+  built from it in `typescript/dist/`
 - [`test/`](test/) - Test items
 - [`docs/`](docs/) - Documenter setup and manual pages
 - [`tutorials/`](tutorials/) - Quarto sources of the tutorials
@@ -61,7 +63,7 @@ julia -e '
 using Pkg
 Pkg.activate(temp=true)
 Pkg.develop(path=".")
-Pkg.add(["TestItemRunner", "Aqua", "BiochemicalAlgorithms", "MsgPack", "Test"])
+Pkg.add(["TestItemRunner", "Aqua", "BiochemicalAlgorithms", "GeometryBasics", "MsgPack", "Test"])
 using TestItemRunner
 TestItemRunner.run_tests("."; filter=ti->occursin("aqua", ti.filename), verbose=true)
 '
@@ -76,9 +78,9 @@ When writing tests:
 - Load test structures from BiochemicalAlgorithms.jl with `ball_data_path("../test/data/<file>")`.
 - The `prepare_*_model` functions return a plain `Representation` and can be tested without a browser.
 
-The test suite currently consists of the Aqua checks only, so passing tests do not show that a
-representation is displayed correctly. If you change what is rendered, ask the human user to check the
-result in a browser, unless you can do so yourself, and state clearly what has not been checked.
+The test suite only covers the Julia side, so passing tests do not show that a representation is displayed
+correctly. If you change what is rendered, ask the human user to check the result in a browser, unless you
+can do so yourself, and state clearly what has not been checked.
 
 [`test/aqua.jl`](test/aqua.jl) runs the Aqua checks as part of the test suite. Among other things, every new
 dependency needs a `[compat]` entry in `Project.toml`.
@@ -102,24 +104,25 @@ documentation builds successfully.
   `docs/src/tutorials/` are generated from it, but are also tracked, so regenerate them by running
   `quarto render` in `tutorials/` and commit both. Do not edit the generated file.
 
-## Changing the JavaScript code
+## Changing the TypeScript code
 
-The browser code lives in [`assets/visualize_structure.js`](assets/visualize_structure.js). Bonito bundles it
-with its imports into `assets/visualize_structure.bundled.js`, which is the file that is actually served.
+The browser code lives in [`typescript/`](typescript/), with [`index.ts`](typescript/index.ts) as its entry point.
+Rollup bundles it with its dependencies into `typescript/dist/biochemicalvisualization.js`, which is the file that
+is actually served.
 
-- Do not edit `*.bundled.js` files or the vendored three.js files (`three.module.js`, `OrbitControls.js`,
-  `TrackballControls.js`) by hand.
-- Both the source and the bundle are tracked. After editing the source, regenerate the bundle and commit both:
+- Do not edit the bundle by hand.
+- Both the sources and the bundle are tracked. After editing the sources, regenerate the bundle with Node.js 20 or
+  later and commit both:
 
   ```bash
-  julia --project=. -e 'using Pkg; Pkg.instantiate(); using Bonito, BiochemicalVisualization; ES6Module(BiochemicalVisualization.asset_path("visualize_structure.js"))'
+  cd typescript && npm ci && npm run build
   ```
 
-  Bonito only compares the modification times of these two files. If you changed an imported file instead,
-  `touch` the source first.
+- The bundle is embedded in notebooks, so its size matters. Keep it minified, and avoid adding large dependencies.
 - `Representation` objects are sent to the browser through MsgPack. If you change the fields of
-  `Representation` or add a primitive type, adapt the `MsgPack.msgpack_type` definitions and the JavaScript
-  code accordingly.
+  `Representation` or add a primitive type, adapt the `MsgPack.msgpack_type` definitions and
+  [`rendering.ts`](typescript/rendering.ts) accordingly. The renderer reads the entries of `meta_data` by
+  position, so their order matters.
 
 ## Writing code
 

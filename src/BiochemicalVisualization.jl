@@ -11,13 +11,18 @@ using Statistics
 
 import GeometryBasics: Sphere, Cylinder
 
-asset_path(parts...) = normpath(joinpath(@__DIR__, "..", "assets", parts...))
+dist_path(parts...) = normpath(joinpath(@__DIR__, "..", "typescript", "dist", parts...))
 
 include("compat.jl")
+include("core/element_colors.jl")
+include("core/element_colors_qutemol.jl")
+include("core/surface_coloring.jl")
 include("core/representation.jl")
 include("core/visualize.jl")
 
 include("models/ball_and_stick.jl")
+include("models/sas.jl")
+include("models/ses.jl")
 include("models/stick.jl")
 include("models/van_der_waals.jl")
 

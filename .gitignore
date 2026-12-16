@@ -5,4 +5,26 @@
 /.vscode/
 /docs/build/
 Manifest*.toml
-assets/node_modules/*
+**/node_modules/*
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Stale rollup-output naming — current config emits .js, not .bundled.js.
+*.bundled.js
+
+# Stray root-level node packages (real deps live in typescript/)
+/package.json
+/package-lock.json
+/node_modules/
+
+# Claude Code project-local settings
+/.claude/
+
+# Local exploration / vendored upstream sources (not part of the package)
+/tmp/
+
+# Local Julia scratch / experiments
+/Untitled.ipynb
+/main.py
+**/Untitled*.ipynb

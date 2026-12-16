@@ -47,4 +47,4 @@ van_der_waals(sys)
 ```
 ![Van-der-waals representation of a simple molecule](gfx/van-der-waals.png)
 
-Please note that the sphere radii are currently not automatically assigned by atom type but rather read from the corresponding `Atom` object (i.e., from its `radius` field).
+Please note that the sphere radii are read from the corresponding `Atom` objects (i.e., from their `radius` field), which `assign_radii!` fills in by element. Atoms without a radius are drawn with the van der Waals radius of their element.
