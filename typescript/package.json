@@ -26,6 +26,6 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "rollup": "^4.71.1",
-    "rollup-plugin-typescript2": "^0.36.0"
+    "rollup-plugin-typescript2": "^0.37.0"
   }
 }
