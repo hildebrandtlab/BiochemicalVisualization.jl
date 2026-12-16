@@ -1,3 +1,14 @@
+"""
+    BiochemicalVisualization
+
+Interactive 3D visualization of molecular systems from
+[BiochemicalAlgorithms.jl](https://github.com/hildebrandtlab/BiochemicalAlgorithms.jl)
+in the browser and in notebooks.
+
+Use [`ball_and_stick`](@ref), [`stick`](@ref), [`van_der_waals`](@ref), [`sas`](@ref),
+or [`ses`](@ref) to display a single representation, and [`Scene`](@ref) to combine
+several of them.
+"""
 module BiochemicalVisualization
 
 using BiochemicalAlgorithms
@@ -11,6 +22,11 @@ using Statistics
 
 import GeometryBasics: Sphere, Cylinder
 
+"""
+    dist_path(parts...)
+
+Absolute path of a file in `typescript/dist/`, the directory of the bundled browser code.
+"""
 dist_path(parts...) = normpath(joinpath(@__DIR__, "..", "typescript", "dist", parts...))
 
 include("compat.jl")

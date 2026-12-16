@@ -1,10 +1,14 @@
-function prepare_van_der_waals_model(
-        ac::AbstractAtomContainer{T};
-        sphere_radius::Union{Nothing, Real}=nothing) where {T<:Real}
+"""
+    prepare_van_der_waals_model(ac) -> Representation
 
-    radius_for = isnothing(sphere_radius) ?
-        a -> iszero(a.radius) ? vdw_radius(T, a.element) : a.radius :
-        a -> T(sphere_radius)
+Create the model for [`van_der_waals`](@ref): one sphere per atom. Its radius is taken from
+the `radius` field of the atom, or from the van der Waals radius of its element if that
+field is zero.
+"""
+function prepare_van_der_waals_model(
+        ac::AbstractAtomContainer{T}) where {T<:Real}
+
+    radius_for = a -> iszero(a.radius) ? vdw_radius(T, a.element) : a.radius
 
     spheres = map(a -> _sphere(a.r, radius_for(a)), atoms(ac))
     sphere_colors         = [element_color(e)         for e in atoms(ac).element]

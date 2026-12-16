@@ -18,6 +18,12 @@ const _VISUALIZE_BUNDLE = dist_path("biochemicalvisualization.js")
 # Without this, rebuilding the bundle (`npm run build`) does NOT
 # invalidate BCV's precompile cache and Bonito keeps serving stale JS.
 include_dependency(_VISUALIZE_BUNDLE)
+
+"""
+    VISUALIZE
+
+Bonito asset of the bundled browser code that renders the scenes.
+"""
 const VISUALIZE = ES6Module(_VISUALIZE_BUNDLE)::Asset
 
 # True when we're rendering for offline/static export (Page(offline=true)
@@ -26,6 +32,12 @@ _is_offline_export() = Bonito.FORCED_CONNECTION[] === Bonito.NoConnection
 
 const _hex_colors = [hex(RGB((e ./ 255)...)) for e in ELEMENT_COLORS]
 
+"""
+    element_color(e)
+
+Hex color string of the element `e` (an `ElementType` or atomic number) for the default
+render style. Unknown elements are white.
+"""
 function element_color(e)
     i = Int(e)
     if i < 1 || i > length(_hex_colors)
@@ -36,17 +48,26 @@ function element_color(e)
 end
 
 # A Representation is empty when none of its primitive collections
-# carry anything and no surface mesh was attached. Used by
-# `display_model` to silently skip empty inputs (matches the old
-# pre-Scene contract).
+# carry anything and there is no surface mesh with any vertices. Used
+# to silently skip empty inputs (matches the old pre-Scene contract).
 function _is_empty_representation(r::Representation)
-    isnothing(r.mesh) || return false
+    isnothing(r.mesh) || isempty(r.mesh.positions) || return false
     for v in values(r.primitives)
         isempty(v) || return false
     end
     return true
 end
 
+"""
+    prepare_model(ac; type="BALL_AND_STICK", probe_radius=1.5, density=6.5,
+        coloring="element", solid_color="#cccccc")
+
+Create the [`Representation`](@ref) of the given `type`, which is one of
+[`VALID_MODEL_TYPES`](@ref), or return `nothing` for any other type. The remaining keyword
+arguments only apply to surfaces, see [`prepare_sas_model`](@ref).
+
+If `ac` is an `Observable`, its current value is used.
+"""
 function prepare_model(ac::AbstractAtomContainer;
         type="BALL_AND_STICK",
         probe_radius=1.5,
@@ -70,13 +91,31 @@ end
 
 prepare_model(ac::Observable{<:AbstractAtomContainer}; kwargs...) = prepare_model(ac[]; kwargs...)
 
+"""
+    VALID_RENDER_STYLES
+
+Names of the available render styles, to be passed as the `style` keyword.
+"""
 const VALID_RENDER_STYLES = ("default", "qutemol")
+
+"""
+    VALID_MODEL_TYPES
+
+Names of the available models, as used by [`display_model`](@ref) and
+[`prepare_model`](@ref).
+"""
 const VALID_MODEL_TYPES   = ("BALL_AND_STICK", "STICK", "VAN_DER_WAALS", "SAS", "SES")
 
 # Discrete density levels exposed via the JS Density menu button.
 # `density` keyword still accepts an arbitrary `Real` for power users;
 # numeric values get snapped to the nearest level so the menu label
 # stays consistent with what's actually being rendered.
+"""
+    DENSITY_LEVELS
+
+Names of the available surface densities, to be passed as the `density` keyword of
+[`sas`](@ref) and [`ses`](@ref).
+"""
 const DENSITY_LEVELS = ("low", "medium", "high", "ultra")
 # Values copied from BALL's VIEW/KERNEL/common.C SurfaceDrawingPrecisions[4],
 # so a density label in this package corresponds to the same triangulation
@@ -432,10 +471,29 @@ for _mime in (MIME"text/html",
         show(io, mime, _build_scene_app(scene))
 end
 
+# REPL / scripted use: `stick(sys)` etc. now return a Scene, but
+# Bonito's browser-display routes on `App`, not Scene, so the
+# auto-open-in-browser behavior stopped firing. Forward Scene to its
+# underlying App so Bonito's existing display paths (BrowserDisplay
+# + ElectronDisplay) keep working unchanged.
+for _DT in (Bonito.HTTPServer.BrowserDisplay,
+            Bonito.HTTPServer.ElectronDisplay)
+    @eval Base.display(d::$_DT, scene::Scene) =
+        Base.display(d, _build_scene_app(scene))
+end
+
 # -----------------------------------------------------------------------------
 # Legacy single-rep entry point. Kept for backwards compat — implemented
 # in terms of the Scene API.
 # -----------------------------------------------------------------------------
+"""
+    display_model(ac; type="BALL_AND_STICK", style="default", width="100%", height="100%",
+        kwargs...)
+
+Create a [`Scene`](@ref) with a single representation of the given `type`, which is one of
+[`VALID_MODEL_TYPES`](@ref), or return `nothing` if there is nothing to display.
+See [`sas`](@ref) for the remaining keyword arguments.
+"""
 function display_model(
     ac::_MaybeObservable;
     type="BALL_AND_STICK",
@@ -506,6 +564,8 @@ function _push_model!(scene::Scene, ac::_MaybeObservable, type::AbstractString;
     repr = prepare_model(ac;
         type=type_str, probe_radius, density=density_value, coloring, solid_color)
     isnothing(repr) && return scene
+    # Nothing to draw. Observables are kept, as they may be filled later.
+    ac isa Observable || !_is_empty_representation(repr) || return scene
 
     dr = DisplayedRepresentation(
         repr, ac, type_str, String(coloring), density_level,
@@ -523,17 +583,19 @@ function _scene_with(ac, type;
     style_str in VALID_RENDER_STYLES ||
         throw(ArgumentError("style must be one of $(VALID_RENDER_STYLES), got: $style"))
     scene = Scene(style=style_str, width=String(string(width)), height=String(string(height)))
-    return _push_model!(scene, ac, type; kwargs...)
+    _push_model!(scene, ac, type; kwargs...)
+    # Empty input is a silent no-op, as in `display_model`.
+    all(dr -> _is_empty_representation(dr.repr), scene.representations) && return
+    return scene
 end
 
 """
     ball_and_stick(ac; style=:default, kwargs...) -> Scene
-    ball_and_stick!(scene, ac; kwargs...) -> Scene
 
-Build a ball-and-stick representation. The non-mutating form creates a
-fresh `Scene` and returns it (so the REPL / notebook display machinery
-renders it). The `!` form appends to an existing scene and returns it,
-enabling composition:
+Build a ball-and-stick representation in a fresh [`Scene`](@ref) and return it
+(so the REPL / notebook display machinery renders it). Use
+[`ball_and_stick!`](@ref) to add the representation to an existing scene
+instead, enabling composition:
 
     scene = Scene()
     ball_and_stick!(scene, sys)
@@ -544,58 +606,90 @@ Pass `style=:qutemol` for a render approximating the look of QuteMol.
 The same style can be toggled at runtime from the menu bar.
 
 The container can also be passed as an `Observable`. The display is then updated
-whenever the observable changes. This applies to all representations.
+whenever the observable changes. If there is nothing to display, `nothing` is
+returned. This applies to all representations.
 """
 ball_and_stick(ac; kwargs...)              = _scene_with(ac, "BALL_AND_STICK"; kwargs...)
+
+"""
+    ball_and_stick!(scene, ac; kwargs...) -> Scene
+
+Add a ball-and-stick representation of `ac` to the given scene, make it the active one,
+and return the scene. See [`ball_and_stick`](@ref) for details. An empty container leaves
+the scene unchanged, unless it is passed as an `Observable`.
+"""
 ball_and_stick!(scene::Scene, ac; kwargs...) = _push_model!(scene, ac, "BALL_AND_STICK"; kwargs...)
 
 """
     stick(ac; style=:default, kwargs...) -> Scene
-    stick!(scene, ac; kwargs...) -> Scene
 
 Stick representation. See [`ball_and_stick`](@ref) for the kwarg semantics.
 """
 stick(ac; kwargs...)              = _scene_with(ac, "STICK"; kwargs...)
+
+"""
+    stick!(scene, ac; kwargs...) -> Scene
+
+Add a stick representation of `ac` to the given scene, make it the active one,
+and return the scene. See [`stick`](@ref) for details.
+"""
 stick!(scene::Scene, ac; kwargs...) = _push_model!(scene, ac, "STICK"; kwargs...)
 
 """
-    van_der_waals(ac; sphere_radius=nothing, style=:default, kwargs...) -> Scene
-    van_der_waals!(scene, ac; sphere_radius=nothing, kwargs...) -> Scene
+    van_der_waals(ac; style=:default, kwargs...) -> Scene
 
-Van-der-Waals (space-filling) representation. By default, sphere radii are
+Van-der-Waals (space-filling) representation. Sphere radii are
 taken from the `radius` field of the atoms. Atoms without a radius are drawn
 with the van der Waals radius of their element, as given by `vdw_radius` from
-BiochemicalAlgorithms.jl. Pass `sphere_radius` (a `Real`) to render every atom
-with the same constant radius instead.
+BiochemicalAlgorithms.jl.
 See [`ball_and_stick`](@ref) for `style`.
 """
 van_der_waals(ac; kwargs...)              = _scene_with(ac, "VAN_DER_WAALS"; kwargs...)
+
+"""
+    van_der_waals!(scene, ac; kwargs...) -> Scene
+
+Add a van-der-Waals representation of `ac` to the given scene, make it the active one,
+and return the scene. See [`van_der_waals`](@ref) for details.
+"""
 van_der_waals!(scene::Scene, ac; kwargs...) = _push_model!(scene, ac, "VAN_DER_WAALS"; kwargs...)
 
 """
-    sas(ac; probe_radius=1.5, density="medium",
+    sas(ac; probe_radius=1.5, density="high",
         coloring="element", solid_color="#cccccc", style=:default, kwargs...) -> Scene
-    sas!(scene, ac; kwargs...) -> Scene
 
 Triangulated solvent-accessible surface. The mesh is computed by
 BiochemicalAlgorithms via `triangulate_sas`; vertex colors are picked by
 the `coloring` method (`"element"`, `"chain"`, `"residue"`,
 `"residue_index"`, `"solid"`) — see [`SURFACE_COLOR_METHODS`](@ref).
 `probe_radius` is the solvent probe size in Å; `density` controls the
-icosphere sampling resolution (matches BALL presets `"low"` / `"medium"` /
-`"high"` / `"ultra"` or accepts an arbitrary numeric multiplier).
+icosphere sampling resolution (one of the BALL presets `"low"` / `"medium"` /
+`"high"` / `"ultra"`, or a number, which is replaced by the closest preset).
 `solid_color` is only consulted when `coloring="solid"`.
 """
 sas(ac; kwargs...)              = _scene_with(ac, "SAS"; kwargs...)
+
+"""
+    sas!(scene, ac; kwargs...) -> Scene
+
+Add a solvent-accessible surface of `ac` to the given scene, make it the active one,
+and return the scene. See [`sas`](@ref) for details and the available keywords.
+"""
 sas!(scene::Scene, ac; kwargs...) = _push_model!(scene, ac, "SAS"; kwargs...)
 
 """
-    ses(ac; probe_radius=1.5, density="medium",
+    ses(ac; probe_radius=1.5, density="high",
         coloring="element", solid_color="#cccccc", style=:default, kwargs...) -> Scene
-    ses!(scene, ac; kwargs...) -> Scene
 
 Triangulated solvent-excluded surface. See [`sas`](@ref) for the
 coloring / density / probe_radius semantics.
 """
 ses(ac; kwargs...)              = _scene_with(ac, "SES"; kwargs...)
+
+"""
+    ses!(scene, ac; kwargs...) -> Scene
+
+Add a solvent-excluded surface of `ac` to the given scene, make it the active one,
+and return the scene. See [`ses`](@ref) for details and the available keywords.
+"""
 ses!(scene::Scene, ac; kwargs...) = _push_model!(scene, ac, "SES"; kwargs...)

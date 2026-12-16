@@ -59,13 +59,6 @@
             atoms(sys).radius[1] = zero(T)
         end
 
-        @testset "van_der_waals constant sphere_radius (T=$T)" begin
-            r = BiochemicalVisualization.prepare_van_der_waals_model(sys; sphere_radius=1.8)
-            radii = [s.r for s in r.primitives["spheres"]]
-            @test all(==(T(1.8)), radii)
-            @test eltype(radii) == T
-        end
-
         @testset "MsgPack round-trip (T=$T)" begin
             r = BiochemicalVisualization.prepare_ball_and_stick_model(sys)
             bytes = pack(r)
@@ -134,5 +127,76 @@ end
         BiochemicalVisualization._build_scene_app(scene)
         @test scene.representations[1].repr.primitives["spheres"][1].center[1] ≈ x + one(T)
         @test scene.representations[2].repr.primitives["spheres"][1].center[1] ≈ x
+    end
+end
+
+@testitem "empty containers in scenes" begin
+    using BiochemicalAlgorithms
+    using Bonito: Observable
+
+    for T in (Float32, Float64)
+        empty_sys = System{T}()
+        sys = load_pdb(ball_data_path("../test/data/AlaAla.pdb"), T)
+
+        for (f, f!) in ((ball_and_stick, ball_and_stick!), (stick, stick!),
+                        (van_der_waals, van_der_waals!), (sas, sas!), (ses, ses!))
+            @test f(empty_sys) === nothing
+            @test f(Observable(empty_sys)) === nothing
+
+            scene = Scene()
+            @test f!(scene, empty_sys) === scene
+            @test isempty(scene.representations)
+            @test scene.active == 0
+        end
+
+        # empty containers do not affect the other representations
+        scene = stick(sys)
+        ball_and_stick!(scene, empty_sys)
+        @test length(scene.representations) == 1
+        @test scene.active == 1
+
+        # observables are kept, as they may be filled later
+        obs = Observable(empty_sys)
+        ball_and_stick!(scene, obs)
+        @test length(scene.representations) == 2
+        obs[] = sys
+        BiochemicalVisualization._build_scene_app(scene)
+        @test length(scene.representations[2].repr.primitives["spheres"]) == natoms(sys)
+    end
+end
+
+@testitem "deleting representations" begin
+    using BiochemicalAlgorithms
+
+    for T in (Float32, Float64)
+        sys = load_pdb(ball_data_path("../test/data/AlaAla.pdb"), T)
+
+        for active in 1:3, i in 1:3
+            scene = Scene()
+            ball_and_stick!(scene, sys)
+            stick!(scene, sys)
+            van_der_waals!(scene, sys)
+            set_active!(scene, active)
+            reps = copy(scene.representations)
+
+            @test delete!(scene, i) === scene
+            @test scene.representations == reps[setdiff(1:3, i)]
+            # the active representation stays active, unless it has been deleted
+            expected = active == i ? (i == 1 ? reps[2] : reps[i - 1]) : reps[active]
+            @test scene.representations[scene.active] === expected
+        end
+
+        scene = stick(sys)
+        delete!(scene, 1)
+        @test scene.active == 0
+        @test_throws ArgumentError delete!(scene, 1)
+    end
+end
+
+@testitem "display methods" begin
+    using Bonito.HTTPServer: BrowserDisplay, ElectronDisplay
+
+    for D in (BrowserDisplay, ElectronDisplay)
+        @test which(display, (D, Scene)).module === BiochemicalVisualization
     end
 end

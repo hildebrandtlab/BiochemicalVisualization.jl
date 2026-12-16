@@ -1,3 +1,9 @@
+"""
+    prepare_ball_and_stick_model(ac; sphere_radius=0.4, stick_radius=0.2) -> Representation
+
+Create the model for [`ball_and_stick`](@ref): one sphere per atom and two cylinders
+per bond, each in the color of the closer atom. Radii are given in Å.
+"""
 function prepare_ball_and_stick_model(
         ac::AbstractAtomContainer{T};
         sphere_radius=T(0.4),

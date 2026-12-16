@@ -2,6 +2,15 @@
 # BiochemicalAlgorithms' triangulate_ses, wrapped in our Representation
 # wire format.
 
+"""
+    prepare_ses_model(ac; probe_radius=1.5, density=1.0, coloring="element",
+        solid_color="#cccccc") -> Representation
+
+Create the model for [`ses`](@ref), i.e., the triangulated solvent-excluded surface of `ac`.
+In contrast to [`ses`](@ref), `density` has to be a number and is used as given.
+
+Atoms without a radius are assigned one in the process, which modifies `ac`.
+"""
 function prepare_ses_model(
         ac::AbstractAtomContainer{T};
         probe_radius=T(1.5),

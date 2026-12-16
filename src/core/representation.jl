@@ -17,6 +17,23 @@ end
 
 MsgPack.msgpack_type(::Type{TriangleMesh{T}}) where {T} = MsgPack.StructType()
 
+"""
+    Representation{T}(; primitives, meta_data, colors, flags, mesh)
+
+Geometry and colors of a single model, in the form that is sent to the renderer.
+All keyword arguments are optional. By default, the collections are empty and `mesh` is
+`nothing`.
+
+# Fields
+- `primitives`: spheres and cylinders to be drawn, by kind (`"spheres"`, `"cylinders"`)
+- `meta_data`: one entry per atom, holding its name, element, index, chain index, and
+  fragment index. The renderer reads these by position.
+- `colors`: one hex color string per primitive, by kind and render style
+  (e.g., `"sphere_colors"` and `"sphere_colors_qutemol"`)
+- `flags`: one boolean per primitive, by flag name (e.g., `"cylinder_h_flags"` for
+  the bonds that involve a hydrogen)
+- `mesh`: the [`TriangleMesh`](@ref) of a surface model, or `nothing` for atom models
+"""
 struct Representation{T <: Real}
     primitives::Dict{String, AbstractVector{GeometryPrimitive{3, T}}}
     meta_data::AbstractVector{AbstractVector{Union{AbstractString, Int}}}
@@ -211,8 +228,9 @@ end
 """
     Base.delete!(scene, i)
 
-Remove the i-th representation. The active index is adjusted so it
-continues to point at a valid rep (or 0 when the scene is empty).
+Remove the i-th representation. The active representation stays active.
+If it is the one being removed, the previous one becomes active instead, or
+the new first one if there is none (the index is 0 when the scene is empty).
 """
 function Base.delete!(scene::Scene, i::Integer)
     1 ≤ i ≤ length(scene.representations) ||
@@ -221,10 +239,8 @@ function Base.delete!(scene::Scene, i::Integer)
     n = length(scene.representations)
     if n == 0
         scene.active = 0
-    elseif scene.active > n
-        scene.active = n
-    elseif scene.active == i && i > 1
-        scene.active = i - 1
+    elseif scene.active ≥ i && scene.active > 1
+        scene.active -= 1
     end
     return scene
 end

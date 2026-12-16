@@ -1,4 +1,10 @@
 
+"""
+    ELEMENT_COLORS
+
+RGB colors (`0` to `255`) of the elements for the default render style, by atomic number.
+The last entry is used for unknown elements. See also [`element_color`](@ref).
+"""
 const ELEMENT_COLORS = [
 	(255, 255, 255),   # HYDROGEN 1
 	(216, 255, 255),   # HELIUM 2

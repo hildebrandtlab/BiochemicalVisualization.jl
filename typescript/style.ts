@@ -98,15 +98,16 @@ const tuneSSAO = (ctx: AppContext, style: RenderStyle) => {
 };
 
 // renderOutline on the source mesh propagates to its instances. Setting
-// it on rootSphere covers every childSphere instance.
+// it on the root sphere of each rep covers every childSphere instance.
 const setSphereOutline = (ctx: AppContext, on: boolean, color: Color3, width: number) => {
-    const root = ctx.meshes.find((m: AbstractMesh) => m.name === "rootSphere");
-    if (!root) return;
-    const mesh = root as Mesh;
-    mesh.renderOutline = on;
-    if (on) {
-        mesh.outlineColor = color;
-        mesh.outlineWidth = width;
+    for (const m of ctx.meshes) {
+        if (!m.name.startsWith("rootSphere_")) continue;
+        const mesh = m as Mesh;
+        mesh.renderOutline = on;
+        if (on) {
+            mesh.outlineColor = color;
+            mesh.outlineWidth = width;
+        }
     }
 };
 

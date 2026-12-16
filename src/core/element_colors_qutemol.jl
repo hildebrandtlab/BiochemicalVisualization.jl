@@ -91,9 +91,21 @@ function _qutemol_apply_sat(rgb::Tuple{Int, Int, Int})
     map(c -> clamp(round(Int, bri * (sat * c + (1.0 - sat) * 255)), 0, 255), rgb)
 end
 
+"""
+    ELEMENT_COLORS_QUTEMOL
+
+RGB colors (`0` to `255`) of the elements for the `qutemol` render style, by atomic number.
+See also [`element_color_qutemol`](@ref).
+"""
 const ELEMENT_COLORS_QUTEMOL = [_qutemol_apply_sat(c) for c in _QUTEMOL_RAW_COLORS]
 const _hex_colors_qutemol = [hex(RGB((c ./ 255)...)) for c in ELEMENT_COLORS_QUTEMOL]
 
+"""
+    element_color_qutemol(e)
+
+Hex color string of the element `e` for the `qutemol` render style. Unknown elements get
+the color of the last entry of the palette.
+"""
 function element_color_qutemol(e)
     i = Int(e)
     if i < 1 || i > length(_hex_colors_qutemol)
