@@ -22,7 +22,6 @@ include("core/representation.jl")
 include("core/visualize.jl")
 
 include("models/ball_and_stick.jl")
-include("models/quick_ses.jl")
 include("models/sas.jl")
 include("models/ses.jl")
 include("models/stick.jl")
