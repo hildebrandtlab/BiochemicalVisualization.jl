@@ -48,6 +48,17 @@
             @test radii[2] ≈ T(1.52)
         end
 
+        @testset "van_der_waals atom radius (T=$T)" begin
+            # A radius set on the atom takes precedence over the one of its element.
+            atoms(sys).radius[1] = T(2.5)
+            r = BiochemicalVisualization.prepare_van_der_waals_model(sys)
+            radii = [s.r for s in r.primitives["spheres"]]
+            @test radii ≈ T[2.5, 1.52]
+            # Preparing the model must not modify the system.
+            @test atoms(sys).radius == T[2.5, 0]
+            atoms(sys).radius[1] = zero(T)
+        end
+
         @testset "van_der_waals constant sphere_radius (T=$T)" begin
             r = BiochemicalVisualization.prepare_van_der_waals_model(sys; sphere_radius=1.8)
             radii = [s.r for s in r.primitives["spheres"]]
@@ -72,15 +83,6 @@ end
     @test BiochemicalVisualization.element_color(Elements.C) == "#909090"
     # Out-of-range index returns the UNKNOWN entry (white) and warns once.
     @test BiochemicalVisualization.element_color(999) == "#ffffff"
-end
-
-@testitem "element_vdw_radius" begin
-    using BiochemicalAlgorithms
-    @test BiochemicalVisualization.element_vdw_radius(Elements.H) ≈ 1.20
-    @test BiochemicalVisualization.element_vdw_radius(Elements.C) ≈ 1.70
-    @test BiochemicalVisualization.element_vdw_radius(Elements.O) ≈ 1.52
-    # Out-of-range index falls back to the trailing entry.
-    @test BiochemicalVisualization.element_vdw_radius(999) ≈ 2.00
 end
 
 @testitem "empty system display_model returns nothing" begin

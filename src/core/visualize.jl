@@ -340,8 +340,9 @@ stick(ac; kwargs...)          = display_model(ac; type="STICK", kwargs...)
     van_der_waals(::AbstractAtomContainer; sphere_radius=nothing, style=:default, kwargs...)
 
 Creates and displays a van-der-Waals representation for the given atom container.
-By default, sphere radii are looked up per element from a Bondi/Mantina table of
-van der Waals radii. Pass `sphere_radius` (a `Real`) to render every atom with the
+By default, sphere radii are taken from the `radius` field of the atoms. Atoms without
+a radius are drawn with the van der Waals radius of their element, as given by
+`vdw_radius` from BiochemicalAlgorithms.jl. Pass `sphere_radius` (a `Real`) to render every atom with the
 same constant radius instead — useful for space-filling renders that emphasize
 shape over chemistry. See [`ball_and_stick`](@ref) for the `style` keyword.
 """

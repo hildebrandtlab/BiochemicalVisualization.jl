@@ -3,7 +3,7 @@ function prepare_van_der_waals_model(
         sphere_radius::Union{Nothing, Real}=nothing) where {T<:Real}
 
     radius_for = isnothing(sphere_radius) ?
-        a -> T(element_vdw_radius(a.element)) :
+        a -> iszero(a.radius) ? vdw_radius(T, a.element) : a.radius :
         a -> T(sphere_radius)
 
     spheres = map(a -> _sphere(a.r, radius_for(a)), atoms(ac))

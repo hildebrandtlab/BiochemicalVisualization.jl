@@ -1,7 +1,7 @@
 # Information for AI agents
 
 ## Module Organization
-- [`src/core/`](src/core/) - `Representation` and its geometric primitives, element colors and radii, surface coloring,
+- [`src/core/`](src/core/) - `Representation` and its geometric primitives, element colors, surface coloring,
   and the shared display code
 - [`src/models/`](src/models/) - One file per representation (ball-and-stick, stick, van der Waals, SAS, SES)
 - [`src/compat.jl`](src/compat.jl) - Workarounds for supporting multiple versions of a dependency
