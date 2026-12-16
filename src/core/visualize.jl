@@ -167,10 +167,12 @@ function display_model(
     # need a definite-height ancestor, and the output area has none. On
     # Bonito >= 5, the sub-session fragment wrappers are `display:contents`
     # (no box), so forcing a height on the parent element has no effect,
-    # either. Convert "N%" to "Nvh" instead, which the viewport resolves.
+    # either. Convert "N%" to "Nvh" instead, which the viewport resolves,
+    # minus the browser's default 8px top and bottom margin of the page body,
+    # which would otherwise add a vertical scrollbar to a full-height display.
     # Explicit units (px, vh, em, ...) pass through untouched.
     height_str = string(height)
-    height_str = endswith(height_str, "%") ? chop(height_str) * "vh" : height_str
+    height_str = endswith(height_str, "%") ? "calc($(chop(height_str))vh - 16px)" : height_str
     dom = DOM.div(;style="width: $width; height: $height_str;")
 
     # Build only the initially-active representation. The others are
@@ -247,9 +249,6 @@ function display_model(
         Bonito.onload(session, dom, js"""
             function (container){
                 $(VISUALIZE).then(VISUALIZE => {
-                    parent = $dom.parentNode;
-                    parent.style.height = '95vh';
-
                     const scene = document.createElement("bv-scene");
                     scene.setAttribute("id", $scene_id);
                     scene.setAttribute("width", "100%");
